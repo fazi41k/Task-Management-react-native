@@ -1,46 +1,184 @@
-import { Image } from 'expo-image';
-import React, { useState } from 'react';
-import { Button, KeyboardAvoidingView, Platform, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  Button,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+} from 'react-native';
 
-import { HelloWave } from '@/components/HelloWave';
 import ParallaxScrollView from '@/components/ParallaxScrollView';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 
-// Login Screen Component
+type Task = {
+  id: string;
+  title: string;
+  done: boolean;
+};
+
 function LoginScreen({ onSignup, onLogin }: { onSignup: () => void; onLogin: () => void }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const canSubmit = email.trim().length > 0 && password.length > 0;
+
   return (
-    <KeyboardAvoidingView style={styles.authContainer} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView
+      style={styles.authContainer}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ThemedText type="title">Login</ThemedText>
-      <TextInput placeholder="Email" style={styles.input} keyboardType="email-address" autoCapitalize="none" />
-      <TextInput placeholder="Password" style={styles.input} secureTextEntry />
-      <Button title="Login" onPress={onLogin} />
+      <TextInput
+        placeholder="Email"
+        value={email}
+        onChangeText={setEmail}
+        style={styles.input}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+      />
+      <TextInput
+        placeholder="Password"
+        value={password}
+        onChangeText={setPassword}
+        style={styles.input}
+        secureTextEntry
+      />
+      <Button title="Login" onPress={onLogin} disabled={!canSubmit} />
       <ThemedText style={styles.switchText}>
-        Don't have an account?{' '}
-        <TouchableOpacity onPress={onSignup}>
-          <ThemedText type="link">Sign up</ThemedText>
-        </TouchableOpacity>
+        Don&apos;t have an account?{' '}
+        <ThemedText type="link" onPress={onSignup}>
+          Sign up
+        </ThemedText>
+      </ThemedText>
+      <ThemedText style={styles.hint}>
+        Demo only: any email and password opens the task list. Nothing is sent anywhere.
       </ThemedText>
     </KeyboardAvoidingView>
   );
 }
 
-// Signup Screen Component
 function SignupScreen({ onLogin, onSignup }: { onLogin: () => void; onSignup: () => void }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const mismatch = confirm.length > 0 && confirm !== password;
+  const canSubmit = email.trim().length > 0 && password.length >= 6 && confirm === password;
+
   return (
-    <KeyboardAvoidingView style={styles.authContainer} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView
+      style={styles.authContainer}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ThemedText type="title">Sign Up</ThemedText>
-      <TextInput placeholder="Email" style={styles.input} keyboardType="email-address" autoCapitalize="none" />
-      <TextInput placeholder="Password" style={styles.input} secureTextEntry />
-      <TextInput placeholder="Confirm Password" style={styles.input} secureTextEntry />
-      <Button title="Sign Up" onPress={onSignup} />
+      <TextInput
+        placeholder="Email"
+        value={email}
+        onChangeText={setEmail}
+        style={styles.input}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+      />
+      <TextInput
+        placeholder="Password (min 6 characters)"
+        value={password}
+        onChangeText={setPassword}
+        style={styles.input}
+        secureTextEntry
+      />
+      <TextInput
+        placeholder="Confirm Password"
+        value={confirm}
+        onChangeText={setConfirm}
+        style={styles.input}
+        secureTextEntry
+      />
+      {mismatch ? <ThemedText style={styles.error}>Passwords do not match.</ThemedText> : null}
+      <Button title="Sign Up" onPress={onSignup} disabled={!canSubmit} />
       <ThemedText style={styles.switchText}>
         Already have an account?{' '}
-        <TouchableOpacity onPress={onLogin}>
-          <ThemedText type="link">Login</ThemedText>
-        </TouchableOpacity>
+        <ThemedText type="link" onPress={onLogin}>
+          Login
+        </ThemedText>
       </ThemedText>
     </KeyboardAvoidingView>
+  );
+}
+
+function TaskList({ onLogout }: { onLogout: () => void }) {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [title, setTitle] = useState('');
+
+  const remaining = useMemo(() => tasks.filter((task) => !task.done).length, [tasks]);
+
+  const addTask = () => {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+    setTasks((current) => [
+      { id: `${Date.now()}-${current.length}`, title: trimmed, done: false },
+      ...current,
+    ]);
+    setTitle('');
+  };
+
+  const toggleTask = (id: string) => {
+    setTasks((current) =>
+      current.map((task) => (task.id === id ? { ...task, done: !task.done } : task))
+    );
+  };
+
+  const removeTask = (id: string) => {
+    setTasks((current) => current.filter((task) => task.id !== id));
+  };
+
+  return (
+    <ParallaxScrollView headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}>
+      <ThemedView style={styles.headerRow}>
+        <ThemedText type="title">My Tasks</ThemedText>
+        <ThemedText type="link" onPress={onLogout}>
+          Log out
+        </ThemedText>
+      </ThemedView>
+
+      <ThemedText style={styles.summary}>
+        {tasks.length === 0
+          ? 'No tasks yet. Add your first one below.'
+          : `${remaining} of ${tasks.length} tasks left`}
+      </ThemedText>
+
+      <ThemedView style={styles.addRow}>
+        <TextInput
+          placeholder="What needs doing?"
+          value={title}
+          onChangeText={setTitle}
+          onSubmitEditing={addTask}
+          returnKeyType="done"
+          style={[styles.input, styles.flexInput]}
+        />
+        <Button title="Add" onPress={addTask} disabled={!title.trim()} />
+      </ThemedView>
+
+      <FlatList
+        data={tasks}
+        keyExtractor={(task) => task.id}
+        scrollEnabled={false}
+        ListEmptyComponent={null}
+        renderItem={({ item }) => (
+          <ThemedView style={styles.taskRow}>
+            <TouchableOpacity style={styles.taskTitleArea} onPress={() => toggleTask(item.id)}>
+              <ThemedText style={item.done ? styles.taskDone : undefined}>
+                {item.done ? '✓ ' : '○ '}
+                {item.title}
+              </ThemedText>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => removeTask(item.id)} accessibilityLabel="Delete task">
+              <ThemedText type="link">Delete</ThemedText>
+            </TouchableOpacity>
+          </ThemedView>
+        )}
+      />
+    </ParallaxScrollView>
   );
 }
 
@@ -48,93 +186,23 @@ export default function HomeScreen() {
   const [screen, setScreen] = useState<'login' | 'signup' | 'home'>('login');
 
   if (screen === 'login') {
-    return (
-      <LoginScreen
-        onSignup={() => setScreen('signup')}
-        onLogin={() => setScreen('home')}
-      />
-    );
+    return <LoginScreen onSignup={() => setScreen('signup')} onLogin={() => setScreen('home')} />;
   }
 
   if (screen === 'signup') {
     return (
-      <SignupScreen
-        onLogin={() => setScreen('login')}
-        onSignup={() => setScreen('home')}
-      />
+      <SignupScreen onLogin={() => setScreen('login')} onSignup={() => setScreen('home')} />
     );
   }
 
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
-  );
+  return <TaskList onLogout={() => setScreen('login')} />;
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
   authContainer: {
     flex: 1,
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: '#fff',
   },
   input: {
     borderWidth: 1,
@@ -144,9 +212,58 @@ const styles = StyleSheet.create({
     marginVertical: 8,
     fontSize: 16,
     backgroundColor: '#fff',
+    color: '#11181C',
+  },
+  flexInput: {
+    flex: 1,
+    marginRight: 8,
+    marginVertical: 0,
   },
   switchText: {
     marginTop: 16,
     textAlign: 'center',
+  },
+  hint: {
+    marginTop: 24,
+    fontSize: 12,
+    opacity: 0.6,
+    textAlign: 'center',
+  },
+  error: {
+    color: '#c0392b',
+    marginBottom: 8,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  summary: {
+    marginVertical: 12,
+    opacity: 0.7,
+  },
+  addRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 8,
+  },
+  taskRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#ccc',
+    gap: 12,
+  },
+  taskTitleArea: {
+    flex: 1,
+    paddingVertical: 4,
+  },
+  taskDone: {
+    textDecorationLine: 'line-through',
+    opacity: 0.5,
   },
 });
